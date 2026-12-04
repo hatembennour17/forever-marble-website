@@ -43,3 +43,17 @@ The existing eleven offers are the initial defaults. Offer settings are stored s
 Each Specials image replacement now keeps up to 10 previous images and descriptions. Use **Restore previous image**, or choose an earlier image from the history selector. Restoring an image does not change prices, minimums, names or visibility. The replaced image remains in history so the restore can be undone. For replacements made before history was introduced, the original offer image is available when known; intermediate earlier uploads cannot be reconstructed automatically.
 
 The **Specials page headline** form at the top of Admin > Specials edits the large financing label above the offers. Review the preview and click **Publish headline**. A blank headline hides the label. Headline updates keep offer prices, photos and image history intact.
+
+## Estimate email alerts
+
+New estimates are saved before attempting an email alert through Resend. Configure these server-only Netlify Functions variables and redeploy:
+
+- `RESEND_API_KEY`: sending access for the verified sending domain.
+- `ESTIMATE_EMAIL_FROM`: a sender on that verified domain, for example `Forever Marble Estimates <estimates@forevermarble.net>`.
+- `ESTIMATE_NOTIFY_EMAILS`: comma-separated recipient inboxes; intended recipient is `granite@forevermarble.com`.
+
+The email includes project/contact details, recorded Google Ads source/campaign/keyword, and a link to the secure dashboard. Reply-To points to the submitted customer email. No customer data is sent by email until the service is configured.
+
+Admin > Estimates shows **Email alert** status. Accepted means the provider accepted the request, not confirmed inbox delivery. Rejected or unconfigured alerts can be retried; concurrent retries are locked, and accepted/unknown messages are not automatically resent. A provider timeout is Unknown because the email may already have been accepted. Check provider logs before resending unknown alerts. Older estimates show No email record and are not automatically emailed. Saving the lead remains successful during provider outages.
+
+Verify a labeled test request in the dashboard and confirm the actual email arrives before relying on alerts. Do not commit provider credentials.

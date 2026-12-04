@@ -2,14 +2,16 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import AdminPhotos from "./AdminPhotos";
+import type { EmailNotification } from "../../netlify/functions/_lib/estimate-email";
 import { attributionLabel, type LeadAttribution } from "../lib/lead-attribution";
 import AdminSpecials from "./AdminSpecials";
 
 type Role = "admin" | "staff";
 type SessionUser = { sub: string; email: string; role: Role };
 type EstimateStatus = "New" | "Contacted" | "Scheduled" | "Won" | "Archived";
-type Estimate = { id: string; createdAt: string; name: string; phone: string; email: string; project: string; material: string; message: string; status: EstimateStatus; attribution?: LeadAttribution };
+type Estimate = { id: string; createdAt: string; name: string; phone: string; email: string; project: string; material: string; message: string; status: EstimateStatus; attribution?: LeadAttribution; emailNotification?: EmailNotification | null };
 type AdminUser = { id: string; email: string; role: Role; active: boolean; createdAt: string };
+const emailLabels = { accepted: "Accepted by email provider", failed: "Email rejected", "not-configured": "Email setup required", unknown: "Unknown — check email provider logs", sending: "Sending — refresh shortly" };
 const statuses: EstimateStatus[] = ["New", "Contacted", "Scheduled", "Won", "Archived"];
 const api = "/.netlify/functions";
 
@@ -34,6 +36,7 @@ export default function AdminEstimates() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [retryingEmail, setRetryingEmail] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function loadEstimates() { const data = await request("estimates"); setEstimates(data.estimates || []); }
@@ -66,6 +69,12 @@ export default function AdminEstimates() {
     } catch { setError("Unable to log out. Please try again."); setLoggingOut(false); }
   }
   async function updateStatus(id: string, next: EstimateStatus) { await request("estimates", { method: "PATCH", body: JSON.stringify({ id, status: next }) }); setEstimates((items) => items.map((item) => item.id === id ? { ...item, status: next } : item)); }
+  async function retryEmail(id: string) {
+    setRetryingEmail(id); setError("");
+    try { const data = await request("estimates", { method: "PATCH", body: JSON.stringify({ id, action: "retry-email" }) }); setEstimates(items => items.map(item => item.id === id ? { ...item, emailNotification: data.emailNotification } : item)); }
+    catch (e) { setError(e instanceof Error ? e.message : "Unable to retry email"); }
+    finally { setRetryingEmail(null); }
+  }
   async function removeEstimate(id: string) { if (!confirm("Delete this estimate permanently?")) return; await request("estimates", { method: "DELETE", body: JSON.stringify({ id }) }); setEstimates((items) => items.filter((item) => item.id !== id)); }
 
   async function addUser(event: FormEvent<HTMLFormElement>) {
@@ -106,7 +115,7 @@ export default function AdminEstimates() {
     {tab === "users" && notice ? <p className="photo-success" role="status">{notice}</p> : null}
     {tab === "estimates" ? <>
       <div className="admin-controls"><label>Search<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, phone, material..." /></label><label>Status<select value={status} onChange={(e) => setStatus(e.target.value as "All" | EstimateStatus)}><option>All</option>{statuses.map((item) => <option key={item}>{item}</option>)}</select></label><button className="button outline" type="button" onClick={() => loadEstimates()}>Refresh</button><button className="button gold" type="button" onClick={exportCsv} disabled={!filtered.length}>Export CSV</button></div>
-      {filtered.length ? <div className="estimate-table-wrap"><table className="estimate-table"><thead><tr><th>Customer</th><th>Project</th><th>Source</th><th>Submitted</th><th>Status</th><th>Notes</th><th /></tr></thead><tbody>{filtered.map((estimate) => <tr key={estimate.id}><td><b>{estimate.name}</b><a href={`tel:${estimate.phone}`}>{estimate.phone}</a><a href={`mailto:${estimate.email}`}>{estimate.email}</a></td><td><b>{estimate.project}</b><span>{estimate.material}</span></td><td><b>{attributionLabel(estimate.attribution)}</b>{estimate.attribution ? <><span>Campaign: {estimate.attribution.utm_campaign || "Not provided"}</span><span>Keyword: {estimate.attribution.utm_term || "Not provided"}</span><details><summary>Tracking details</summary><p>URL-tagged source; not independently verified by the ad platform.</p><p>Ad group: {estimate.attribution.adgroupid || "Not provided"}</p><p>Landing page: {estimate.attribution.landingPath}</p><p>Tagged visit: {formatDate(estimate.attribution.capturedAt)}</p><p>Click ID: {estimate.attribution.gclid || estimate.attribution.gbraid || estimate.attribution.wbraid || "Not provided"}</p></details></> : null}</td><td>{formatDate(estimate.createdAt)}</td><td><select value={estimate.status} onChange={(e) => updateStatus(estimate.id, e.target.value as EstimateStatus)}>{statuses.map((item) => <option key={item}>{item}</option>)}</select></td><td>{estimate.message || "No message provided."}</td><td><button onClick={() => removeEstimate(estimate.id)}>Delete</button></td></tr>)}</tbody></table></div> : <div className="admin-empty"><h2>No estimates found</h2><p>New website submissions will appear here automatically.</p></div>}
+      {filtered.length ? <div className="estimate-table-wrap"><table className="estimate-table"><thead><tr><th>Customer</th><th>Project</th><th>Source</th><th>Submitted</th><th>Status</th><th>Notes</th><th>Email alert</th><th /></tr></thead><tbody>{filtered.map((estimate) => <tr key={estimate.id}><td><b>{estimate.name}</b><a href={`tel:${estimate.phone}`}>{estimate.phone}</a><a href={`mailto:${estimate.email}`}>{estimate.email}</a></td><td><b>{estimate.project}</b><span>{estimate.material}</span></td><td><b>{attributionLabel(estimate.attribution)}</b>{estimate.attribution ? <><span>Campaign: {estimate.attribution.utm_campaign || "Not provided"}</span><span>Keyword: {estimate.attribution.utm_term || "Not provided"}</span><details><summary>Tracking details</summary><p>URL-tagged source; not independently verified by the ad platform.</p><p>Ad group: {estimate.attribution.adgroupid || "Not provided"}</p><p>Landing page: {estimate.attribution.landingPath}</p><p>Tagged visit: {formatDate(estimate.attribution.capturedAt)}</p><p>Click ID: {estimate.attribution.gclid || estimate.attribution.gbraid || estimate.attribution.wbraid || "Not provided"}</p></details></> : null}</td><td>{formatDate(estimate.createdAt)}</td><td><select value={estimate.status} onChange={(e) => updateStatus(estimate.id, e.target.value as EstimateStatus)}>{statuses.map((item) => <option key={item}>{item}</option>)}</select></td><td>{estimate.message || "No message provided."}</td><td>{estimate.emailNotification ? <><span>{emailLabels[estimate.emailNotification.status]}</span>{["failed", "not-configured"].includes(estimate.emailNotification.status) ? <button type="button" disabled={retryingEmail !== null} onClick={() => void retryEmail(estimate.id)}>{retryingEmail === estimate.id ? "Retrying…" : "Retry email"}</button> : null}</> : "No email record"}</td><td><button onClick={() => removeEstimate(estimate.id)}>Delete</button></td></tr>)}</tbody></table></div> : <div className="admin-empty"><h2>No estimates found</h2><p>New website submissions will appear here automatically.</p></div>}
     </> : tab === "photos" ? <AdminPhotos /> : tab === "specials" ? <AdminSpecials /> : <>
       <form className="admin-user-form" onSubmit={addUser}><label>Email<input name="email" type="email" required /></label><label>Temporary password<input name="password" type="password" minLength={8} required /></label><label>Role<select name="role"><option value="staff">Staff</option><option value="admin">Administrator</option></select></label><button className="button gold" disabled={busy}>Add user</button></form>
       <div className="admin-user-list">{users.map((user) => <article key={user.id}><div><b>{user.email}</b><span>{user.role} · {user.active ? "Active" : "Disabled"}</span></div><div><button onClick={() => resetPassword(user)}>Reset password</button><button onClick={() => toggleUser(user)}>{user.active ? "Disable" : "Enable"}</button></div></article>)}</div>
