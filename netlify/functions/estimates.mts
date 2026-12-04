@@ -15,7 +15,7 @@ export const handler: Handler = async (event) => {
       const body = JSON.parse(event.body || "{}");
       if (body.website) return json(200, { ok: true });
       const attribution = sanitizeAttribution(body.attribution);
-      const estimate = { ...(attribution ? { attribution } : {}), id: randomUUID(), createdAt: new Date().toISOString(), name: cleanText(body.name, 120), phone: cleanText(body.phone, 40), email: cleanText(body.email, 160).toLowerCase(), project: cleanText(body.project, 80), material: cleanText(body.material, 80), message: cleanText(body.message, 2000), status: "New" as EstimateStatus };
+      const estimate = { ...(attribution ? { attribution } : {}), id: randomUUID(), createdAt: new Date().toISOString(), name: cleanText(body.name, 120), phone: cleanText(body.phone, 40), email: cleanText(body.email, 160).toLowerCase(), address: cleanText(body.address, 300), project: cleanText(body.project, 80), material: cleanText(body.material, 80), message: cleanText(body.message, 2000), status: "New" as EstimateStatus };
       if (!estimate.name || !estimate.phone || !estimate.email.includes("@")) return json(400, { error: "Name, phone and a valid email are required" });
       await store.setJSON(`estimates/${estimate.id}.json`, estimate);
       // Keep the lead even when the provider or notification-state write fails.

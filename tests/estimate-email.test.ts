@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sendEstimateEmail } from "../netlify/functions/_lib/estimate-email";
 
-const lead = { id: "test-id", createdAt: "2026-12-04T12:00:00Z", name: "Test", phone: "2025550147", email: "test@example.com", project: "Kitchen", material: "Quartz", message: "Test only", attribution: { utm_source: "google", utm_medium: "cpc", utm_campaign: "20800285806", landingPath: "/", capturedAt: "2026-12-04T12:00:00Z" } };
+const lead = { id: "test-id", createdAt: "2026-12-04T12:00:00Z", name: "Test", phone: "2025550147", email: "test@example.com", address: "123 Test Street, Philadelphia, PA 19103", project: "Kitchen", material: "Quartz", message: "Test only", attribution: { utm_source: "google", utm_medium: "cpc", utm_campaign: "20800285806", landingPath: "/", capturedAt: "2026-12-04T12:00:00Z" } };
 const env = { RESEND_API_KEY: "test-only", ESTIMATE_EMAIL_FROM: "Estimates <estimates@example.com>", ESTIMATE_NOTIFY_EMAILS: "owner@example.com" };
 test("missing settings produce a visible setup state without making a request", async () => {
   assert.equal((await sendEstimateEmail(lead, { env: {}, fetcher: async () => { throw Error("Unexpected request"); } })).status, "not-configured");
@@ -13,6 +13,7 @@ test("send to configured business recipient with attribution, reply-to and idemp
     const body = JSON.parse(String(init?.body));
     assert.deepEqual(body.to, ["owner@example.com"]);
     assert.equal(body.reply_to, lead.email);
+    assert.ok(body.text.includes(`Project address: ${lead.address}`));
     assert.match(body.text, /Source: Google Ads/);
     assert.match(body.text, /20800285806/);
     assert.equal((init?.headers as Record<string, string>)["Idempotency-Key"], "estimate-test-id");
