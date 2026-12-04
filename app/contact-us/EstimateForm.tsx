@@ -53,7 +53,7 @@ export default function EstimateForm() {
     } catch { setState("error"); }
   }
 
-  return <form className="estimate-form" onSubmit={submit}>
+  return <form id="estimate-form" className="estimate-form" style={{ scrollMarginTop: 24 }} onSubmit={submit}>
     <div className="estimate-honeypot" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
     <div className="form-row"><label>First and last name<input name="name" required autoComplete="name" /></label><label>Phone<input name="phone" required type="tel" autoComplete="tel" /></label></div>
     <label>Email address<input name="email" required type="email" autoComplete="email" /></label>
