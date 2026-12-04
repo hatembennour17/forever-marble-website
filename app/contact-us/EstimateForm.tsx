@@ -39,8 +39,15 @@ export default function EstimateForm() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (state === "sending") return;
+    const element = event.currentTarget;
+    for (const field of Array.from(element.elements)) {
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+        field.setCustomValidity(field.required && !field.value.trim() ? "Please complete this field." : "");
+      }
+    }
+    if (!element.reportValidity()) return;
     setState("sending");
-    const element = event.currentTarget; const form = new FormData(element);
+    const form = new FormData(element);
     const estimate = { ...Object.fromEntries(form.entries()), attribution: getLeadAttribution() };
     try {
       const response = await fetch("/.netlify/functions/estimates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(estimate) });
@@ -60,7 +67,7 @@ export default function EstimateForm() {
     <div className="form-row"><label>First and last name<input name="name" required autoComplete="name" /></label><label>Phone<input name="phone" required type="tel" autoComplete="tel" /></label></div>
     <label>Email address<input name="email" required type="email" autoComplete="email" /></label>
     <label>Project address<input name="address" required autoComplete="street-address" maxLength={300} placeholder="Street address, city, state and ZIP code" /></label>
-    <div className="form-row"><label>Project type<select name="project" required defaultValue=""><option value="" disabled>Select project type</option><option>Kitchen</option><option>Bathroom</option><option>Fireplace</option><option>Bar or other</option></select></label><label>Material of interest<select name="material" required defaultValue=""><option value="" disabled>Select material</option><option>Not sure yet</option><option>Granite</option><option>Marble</option><option>Quartz</option><option>Quartzite</option></select></label></div>
+    <div className="form-row"><label>Project type<select name="project" required defaultValue=""><option value="" disabled>Select project type</option><option>Kitchen</option><option>Bathroom</option><option>Fireplace</option><option>Bar</option><option>Other</option></select></label><label>Material of interest<select name="material" required defaultValue=""><option value="" disabled>Select material</option><option>Not sure yet</option><option>Granite</option><option>Marble</option><option>Quartz</option><option>Quartzite</option><option>Other</option></select></label></div>
     <label>Tell us about your project<textarea name="message" required rows={5} placeholder="Approximate dimensions, timeline, colors you like..." /></label>
     <button className="button gold" type="submit" disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Send estimate request"}</button>
     {state === "sent" ? <p className="form-success" role="status">Thank you. Your estimate request was received.</p> : null}
