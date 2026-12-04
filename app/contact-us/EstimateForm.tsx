@@ -62,11 +62,12 @@ export default function EstimateForm() {
   }
 
   return <form id="estimate-form" className="estimate-form" style={{ scrollMarginTop: 24 }} onSubmit={submit} onInput={(event) => { const field = event.target; if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.setCustomValidity(""); }}>
-    <p>All fields are required.</p>
+    <p>All fields except street address are required.</p>
     <div className="estimate-honeypot" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
     <div className="form-row"><label>First and last name<input name="name" required autoComplete="name" /></label><label>Phone<input name="phone" required type="tel" autoComplete="tel" /></label></div>
     <label>Email address<input name="email" required type="email" autoComplete="email" /></label>
-    <label>Project address<input name="address" required autoComplete="street-address" maxLength={300} placeholder="Street address, city, state and ZIP code" /></label>
+    <label>Street address (optional)<input name="address" autoComplete="street-address" maxLength={300} placeholder="Street address, city and state" /></label>
+    <label>ZIP code<input name="zipCode" required autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxLength={10} placeholder="19103" title="Enter a 5-digit ZIP code or ZIP+4 (for example, 19103 or 19103-1234)." /></label>
     <div className="form-row"><label>Project type<select name="project" required defaultValue=""><option value="" disabled>Select project type</option><option>Kitchen</option><option>Bathroom</option><option>Fireplace</option><option>Bar</option><option>Other</option></select></label><label>Material of interest<select name="material" required defaultValue=""><option value="" disabled>Select material</option><option>Not sure yet</option><option>Granite</option><option>Marble</option><option>Quartz</option><option>Quartzite</option><option>Other</option></select></label></div>
     <label>Tell us about your project<textarea name="message" required rows={5} placeholder="Approximate dimensions, timeline, colors you like..." /></label>
     <button className="button gold" type="submit" disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Send estimate request"}</button>

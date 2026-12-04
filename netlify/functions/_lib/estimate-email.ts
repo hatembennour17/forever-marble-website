@@ -5,7 +5,7 @@ export type EmailNotification = {
   checkedAt: string;
   providerId?: string;
 };
-type Lead = { id: string; createdAt: string; name: string; phone: string; email: string; address?: string; project: string; material: string; message: string; attribution?: LeadAttribution };
+type Lead = { id: string; createdAt: string; name: string; phone: string; email: string; address?: string; zipCode?: string; project: string; material: string; message: string; attribution?: LeadAttribution };
 
 export async function sendEstimateEmail(lead: Lead, options: { env?: Record<string, string | undefined>; fetcher?: typeof fetch } = {}): Promise<EmailNotification> {
   const env = options.env ?? process.env;
@@ -13,7 +13,7 @@ export async function sendEstimateEmail(lead: Lead, options: { env?: Record<stri
   const result = (status: EmailNotification["status"], providerId?: string): EmailNotification => ({ status, checkedAt: new Date().toISOString(), ...(providerId ? { providerId } : {}) });
   const recipients = (env.ESTIMATE_NOTIFY_EMAILS || "").split(",").map(value => value.trim()).filter(Boolean);
   if (!env.RESEND_API_KEY || !env.ESTIMATE_EMAIL_FROM || !recipients.length || recipients.some(value => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) return result("not-configured");
-  const text = ["New Forever Marble estimate request", `Name: ${lead.name}`, `Phone: ${lead.phone}`, `Email: ${lead.email}`, `Project address: ${lead.address || "Not provided"}`,  `Project: ${lead.project}`, `Material: ${lead.material}`, `Details: ${lead.message || "None provided"}`, `Source: ${attributionLabel(lead.attribution)}`, `Campaign: ${lead.attribution?.utm_campaign || "Not recorded"}`, `Keyword: ${lead.attribution?.utm_term || "Not recorded"}`, `Submitted: ${lead.createdAt}`, `Reference: ${lead.id}`, "Manage: https://forevermarble.net/admin/"].join("\n");
+  const text = ["New Forever Marble estimate request", `Name: ${lead.name}`, `Phone: ${lead.phone}`, `Email: ${lead.email}`, `Project address: ${lead.address || "Not provided"}`, `ZIP code: ${lead.zipCode || "Not provided"}`,  `Project: ${lead.project}`, `Material: ${lead.material}`, `Details: ${lead.message || "None provided"}`, `Source: ${attributionLabel(lead.attribution)}`, `Campaign: ${lead.attribution?.utm_campaign || "Not recorded"}`, `Keyword: ${lead.attribution?.utm_term || "Not recorded"}`, `Submitted: ${lead.createdAt}`, `Reference: ${lead.id}`, "Manage: https://forevermarble.net/admin/"].join("\n");
   try {
     const response = await fetcher("https://api.resend.com/emails", {
       method: "POST", signal: AbortSignal.timeout(6000),
