@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { getLeadAttribution } from "../lib/lead-attribution";
 
 declare global {
   interface Window {
@@ -12,6 +13,7 @@ declare global {
 
 export default function GoogleAdsTracking() {
   useEffect(() => {
+    getLeadAttribution();
     function trackPhoneClick(event: MouseEvent) {
       const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="tel:+12152038666"], a[href^="tel:2152038666"]');
       if (!link) return;

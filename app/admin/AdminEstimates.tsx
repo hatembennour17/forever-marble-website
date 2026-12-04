@@ -2,12 +2,13 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import AdminPhotos from "./AdminPhotos";
+import { attributionLabel, type LeadAttribution } from "../lib/lead-attribution";
 import AdminSpecials from "./AdminSpecials";
 
 type Role = "admin" | "staff";
 type SessionUser = { sub: string; email: string; role: Role };
 type EstimateStatus = "New" | "Contacted" | "Scheduled" | "Won" | "Archived";
-type Estimate = { id: string; createdAt: string; name: string; phone: string; email: string; project: string; material: string; message: string; status: EstimateStatus };
+type Estimate = { id: string; createdAt: string; name: string; phone: string; email: string; project: string; material: string; message: string; status: EstimateStatus; attribution?: LeadAttribution };
 type AdminUser = { id: string; email: string; role: Role; active: boolean; createdAt: string };
 const statuses: EstimateStatus[] = ["New", "Contacted", "Scheduled", "Won", "Archived"];
 const api = "/.netlify/functions";
@@ -44,7 +45,7 @@ export default function AdminEstimates() {
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    return estimates.filter((estimate) => (status === "All" || estimate.status === status) && (!normalized || `${estimate.name} ${estimate.phone} ${estimate.email} ${estimate.project} ${estimate.material} ${estimate.message}`.toLowerCase().includes(normalized)));
+    return estimates.filter((estimate) => (status === "All" || estimate.status === status) && (!normalized || `${estimate.name} ${estimate.phone} ${estimate.email} ${estimate.project} ${estimate.material} ${estimate.message} ${attributionLabel(estimate.attribution)} ${estimate.attribution?.utm_campaign || ""}`.toLowerCase().includes(normalized)));
   }, [estimates, query, status]);
 
   async function login(event: FormEvent<HTMLFormElement>) {
@@ -89,7 +90,7 @@ export default function AdminEstimates() {
   async function resetPassword(user: AdminUser) { const password = prompt(`Enter a new password for ${user.email} (minimum 8 characters):`); if (!password) return; try { await request("admin-users", { method: "PATCH", body: JSON.stringify({ id: user.id, password }) }); alert("Password updated."); } catch (e) { setError(e instanceof Error ? e.message : "Unable to reset password"); } }
 
   function exportCsv() {
-    const rows = [["Date", "Name", "Phone", "Email", "Project", "Material", "Status", "Message"], ...filtered.map((item) => [formatDate(item.createdAt), item.name, item.phone, item.email, item.project, item.material, item.status, item.message])];
+    const rows = [["Date", "Name", "Phone", "Email", "Project", "Material", "Status", "Message", "Source", "Campaign", "Ad group", "Keyword", "GCLID", "GBRAID", "WBRAID", "Landing page", "Tagged visit date"], ...filtered.map((item) => [formatDate(item.createdAt), item.name, item.phone, item.email, item.project, item.material, item.status, item.message, attributionLabel(item.attribution), item.attribution?.utm_campaign || "", item.attribution?.adgroupid || "", item.attribution?.utm_term || "", item.attribution?.gclid || "", item.attribution?.gbraid || "", item.attribution?.wbraid || "", item.attribution?.landingPath || "", item.attribution?.capturedAt || ""])];
     const url = URL.createObjectURL(new Blob([rows.map((row) => row.map(csvEscape).join(",")).join("\n")], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a"); link.href = url; link.download = "forever-marble-estimates.csv"; link.click(); URL.revokeObjectURL(url);
   }
@@ -105,7 +106,7 @@ export default function AdminEstimates() {
     {tab === "users" && notice ? <p className="photo-success" role="status">{notice}</p> : null}
     {tab === "estimates" ? <>
       <div className="admin-controls"><label>Search<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, phone, material..." /></label><label>Status<select value={status} onChange={(e) => setStatus(e.target.value as "All" | EstimateStatus)}><option>All</option>{statuses.map((item) => <option key={item}>{item}</option>)}</select></label><button className="button outline" type="button" onClick={() => loadEstimates()}>Refresh</button><button className="button gold" type="button" onClick={exportCsv} disabled={!filtered.length}>Export CSV</button></div>
-      {filtered.length ? <div className="estimate-table-wrap"><table className="estimate-table"><thead><tr><th>Customer</th><th>Project</th><th>Submitted</th><th>Status</th><th>Notes</th><th /></tr></thead><tbody>{filtered.map((estimate) => <tr key={estimate.id}><td><b>{estimate.name}</b><a href={`tel:${estimate.phone}`}>{estimate.phone}</a><a href={`mailto:${estimate.email}`}>{estimate.email}</a></td><td><b>{estimate.project}</b><span>{estimate.material}</span></td><td>{formatDate(estimate.createdAt)}</td><td><select value={estimate.status} onChange={(e) => updateStatus(estimate.id, e.target.value as EstimateStatus)}>{statuses.map((item) => <option key={item}>{item}</option>)}</select></td><td>{estimate.message || "No message provided."}</td><td><button onClick={() => removeEstimate(estimate.id)}>Delete</button></td></tr>)}</tbody></table></div> : <div className="admin-empty"><h2>No estimates found</h2><p>New website submissions will appear here automatically.</p></div>}
+      {filtered.length ? <div className="estimate-table-wrap"><table className="estimate-table"><thead><tr><th>Customer</th><th>Project</th><th>Source</th><th>Submitted</th><th>Status</th><th>Notes</th><th /></tr></thead><tbody>{filtered.map((estimate) => <tr key={estimate.id}><td><b>{estimate.name}</b><a href={`tel:${estimate.phone}`}>{estimate.phone}</a><a href={`mailto:${estimate.email}`}>{estimate.email}</a></td><td><b>{estimate.project}</b><span>{estimate.material}</span></td><td><b>{attributionLabel(estimate.attribution)}</b>{estimate.attribution ? <><span>Campaign: {estimate.attribution.utm_campaign || "Not provided"}</span><span>Keyword: {estimate.attribution.utm_term || "Not provided"}</span><details><summary>Tracking details</summary><p>URL-tagged source; not independently verified by the ad platform.</p><p>Ad group: {estimate.attribution.adgroupid || "Not provided"}</p><p>Landing page: {estimate.attribution.landingPath}</p><p>Tagged visit: {formatDate(estimate.attribution.capturedAt)}</p><p>Click ID: {estimate.attribution.gclid || estimate.attribution.gbraid || estimate.attribution.wbraid || "Not provided"}</p></details></> : null}</td><td>{formatDate(estimate.createdAt)}</td><td><select value={estimate.status} onChange={(e) => updateStatus(estimate.id, e.target.value as EstimateStatus)}>{statuses.map((item) => <option key={item}>{item}</option>)}</select></td><td>{estimate.message || "No message provided."}</td><td><button onClick={() => removeEstimate(estimate.id)}>Delete</button></td></tr>)}</tbody></table></div> : <div className="admin-empty"><h2>No estimates found</h2><p>New website submissions will appear here automatically.</p></div>}
     </> : tab === "photos" ? <AdminPhotos /> : tab === "specials" ? <AdminSpecials /> : <>
       <form className="admin-user-form" onSubmit={addUser}><label>Email<input name="email" type="email" required /></label><label>Temporary password<input name="password" type="password" minLength={8} required /></label><label>Role<select name="role"><option value="staff">Staff</option><option value="admin">Administrator</option></select></label><button className="button gold" disabled={busy}>Add user</button></form>
       <div className="admin-user-list">{users.map((user) => <article key={user.id}><div><b>{user.email}</b><span>{user.role} · {user.active ? "Active" : "Disabled"}</span></div><div><button onClick={() => resetPassword(user)}>Reset password</button><button onClick={() => toggleUser(user)}>{user.active ? "Disable" : "Enable"}</button></div></article>)}</div>

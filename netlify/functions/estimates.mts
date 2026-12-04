@@ -1,5 +1,6 @@
 import type { Handler } from "@netlify/functions";
 import { randomUUID } from "node:crypto";
+import { sanitizeAttribution } from "../../app/lib/lead-attribution.js";
 import { cleanText, dataStore, initBlobs, json, requireSession } from "./_lib/admin.js";
 
 type EstimateStatus = "New" | "Contacted" | "Scheduled" | "Won" | "Archived";
@@ -12,7 +13,8 @@ export const handler: Handler = async (event) => {
     if (event.httpMethod === "POST") {
       const body = JSON.parse(event.body || "{}");
       if (body.website) return json(200, { ok: true });
-      const estimate = { id: randomUUID(), createdAt: new Date().toISOString(), name: cleanText(body.name, 120), phone: cleanText(body.phone, 40), email: cleanText(body.email, 160).toLowerCase(), project: cleanText(body.project, 80), material: cleanText(body.material, 80), message: cleanText(body.message, 2000), status: "New" as EstimateStatus };
+      const attribution = sanitizeAttribution(body.attribution);
+      const estimate = { ...(attribution ? { attribution } : {}), id: randomUUID(), createdAt: new Date().toISOString(), name: cleanText(body.name, 120), phone: cleanText(body.phone, 40), email: cleanText(body.email, 160).toLowerCase(), project: cleanText(body.project, 80), material: cleanText(body.material, 80), message: cleanText(body.message, 2000), status: "New" as EstimateStatus };
       if (!estimate.name || !estimate.phone || !estimate.email.includes("@")) return json(400, { error: "Name, phone and a valid email are required" });
       await store.setJSON(`estimates/${estimate.id}.json`, estimate);
       return json(201, { ok: true, id: estimate.id });

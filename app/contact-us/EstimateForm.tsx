@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getLeadAttribution } from "../lib/lead-attribution";
 
 const estimateConversion = "AW-1034233006/-iDbCJHYzoEdEK7JlO0D";
 
@@ -40,7 +41,7 @@ export default function EstimateForm() {
     if (state === "sending") return;
     setState("sending");
     const element = event.currentTarget; const form = new FormData(element);
-    const estimate = Object.fromEntries(form.entries());
+    const estimate = { ...Object.fromEntries(form.entries()), attribution: getLeadAttribution() };
     try {
       const response = await fetch("/.netlify/functions/estimates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(estimate) });
       if (response.status !== 201) throw new Error("Submission failed");
