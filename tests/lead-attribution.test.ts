@@ -41,3 +41,12 @@ test("retain tagged landing across internal navigation; replace on a new tagged 
     assert.equal(getLeadAttribution()?.utm_campaign, "latest");
   } finally { delete (globalThis as any).window; }
 });
+
+
+test("Google Ads reporting fallback starts December 4 in New York and preserves recorded sources", () => {
+  assert.equal(attributionLabel(undefined, "2026-12-04T04:59:59Z"), "Unknown / not recorded");
+  assert.equal(attributionLabel(undefined, "2026-12-04T05:00:00Z"), "Google Ads (fallback — unverified)");
+  assert.equal(attributionLabel(undefined, "bad-date"), "Unknown / not recorded");
+  const facebook = attributionFromUrl("https://forevermarble.net/?utm_source=facebook&utm_medium=social");
+  assert.equal(attributionLabel(facebook, "2026-12-10T12:00:00Z"), "facebook / social");
+});
