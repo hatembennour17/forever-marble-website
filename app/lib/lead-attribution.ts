@@ -46,7 +46,7 @@ export function getLeadAttribution(): LeadAttribution | undefined {
 
 export function attributionLabel(value?: LeadAttribution | null, createdAt?: string): string {
   // Reporting fallback requested by the owner; never fabricate campaign or click data.
-  if (!value) return createdAt && Date.parse(createdAt) >= Date.parse("2026-12-04T00:00:00-05:00") ? "Google Ads (fallback — unverified)" : "Unknown / not recorded";
+  if (!value) return createdAt && Date.parse(createdAt) >= Date.parse("2026-12-04T00:00:00-05:00") ? "Google Ads -f" : "Unknown / not recorded";
   if (value.gclid || value.gbraid || value.wbraid || (value.utm_source?.toLowerCase() === "google" && /^(cpc|ppc|paidsearch)$/i.test(value.utm_medium || ""))) return "Google Ads";
   return [value.utm_source, value.utm_medium].filter(Boolean).join(" / ") || "Tagged visit";
 }
