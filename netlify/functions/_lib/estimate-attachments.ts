@@ -5,10 +5,10 @@ export function validateAttachments(input: unknown): { attachment: EstimateAttac
   if (!Array.isArray(input) || input.length > MAX_FILES) throw Error("Choose up to 5 files.");
   let total = 0;
   return input.map(file => {
-    if (!file || typeof file.name !== "string" || typeof file.data !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(file.data) || file.data.length > Math.ceil(MAX_FILE_BYTES / 3) * 4) throw Error("Invalid attachment or file larger than 1 MB.");
+    if (!file || typeof file.name !== "string" || typeof file.data !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(file.data) || file.data.length > Math.ceil(MAX_FILE_BYTES / 3) * 4) throw Error("Invalid attachment or file larger than 3 MB.");
     const data = Buffer.from(file.data, "base64");
     total += data.length;
-    if (!data.length || data.length > MAX_FILE_BYTES || total > MAX_TOTAL_BYTES) throw Error("Files must be at most 1 MB each and 3 MB combined.");
+    if (!data.length || data.length > MAX_FILE_BYTES || total > MAX_TOTAL_BYTES) throw Error("Files must be at most 3 MB each and 3 MB combined.");
     const name = file.name.replace(/[\\/\u0000-\u001f\u007f]/g, "_").slice(-150);
     const ext = name.split(".").pop()?.toLowerCase();
     let contentType = "";

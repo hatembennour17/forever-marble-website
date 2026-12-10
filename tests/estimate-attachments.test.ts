@@ -19,7 +19,7 @@ test("multiple attachments retain metadata and reject invalid content or excessi
   assert.throws(() => validateAttachments([{ ...pdf, name: "script.html" }]));
   assert.throws(() => validateAttachments([{ ...pdf, data: Buffer.from("not PDF").toString("base64") }]));
   assert.throws(() => validateAttachments(Array(6).fill(pdf)));
-  assert.throws(() => validateAttachments([{ ...pdf, data: Buffer.alloc(1024 * 1024 + 1).toString("base64") }]));
+  assert.throws(() => validateAttachments([{ ...pdf, data: Buffer.alloc(3 * 1024 * 1024 + 1).toString("base64") }]));
   assert.deepEqual(validateAttachments(undefined), []);
 });
 test("estimate file downloads require an authenticated admin session", async () => {

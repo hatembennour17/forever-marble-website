@@ -86,15 +86,23 @@ export default function EstimateForm() {
     <label>ZIP code<input name="zipCode" required autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxLength={10} placeholder="19103" title="Enter a 5-digit ZIP code or ZIP+4 (for example, 19103 or 19103-1234)." /></label>
     <div className="form-row"><label>Project type<select name="project" required defaultValue=""><option value="" disabled>Select project type</option><option>Kitchen</option><option>Bathroom</option><option>Fireplace</option><option>Bar</option><option>Other</option></select></label><label>Material of interest<select name="material" required defaultValue=""><option value="" disabled>Select material</option><option>Not sure yet</option><option>Granite</option><option>Marble</option><option>Quartz</option><option>Quartzite</option><option>Other</option></select></label></div>
     <label>Tell us about your project<textarea name="message" required rows={5} placeholder="Approximate dimensions, timeline, colors you like..." /></label>
-    <label>Project files (optional)<input type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" onChange={event => {
+    <label>Project files (optional)<input disabled={state === "sending"} type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" onChange={event => {
       const selected = Array.from(event.target.files || []);
-      const next = [...files, ...selected];
-      if (next.length > MAX_FILES || next.some(file => file.size > MAX_FILE_BYTES) || next.reduce((sum, file) => sum + file.size, 0) > MAX_TOTAL_BYTES || next.some(file => !/\.(jpe?g|png|webp|pdf)$/i.test(file.name))) {
-        setError("Choose up to 5 JPG, PNG, WebP or PDF files, at most 1 MB each and 3 MB combined.");
-      } else { setFiles(next); setError(""); }
+      const next = [...files];
+      const rejected: string[] = [];
+      for (const file of selected) {
+        if (!/\.(jpe?g|png|webp|pdf)$/i.test(file.name)) { rejected.push(file.name + ": unsupported format. Choose JPG, PNG, WebP or PDF."); continue; }
+        if (!file.size) { rejected.push(file.name + ": this file is empty."); continue; }
+        if (file.size > MAX_FILE_BYTES) { rejected.push(file.name + ": " + (file.size / 1024 / 1024).toFixed(1) + " MB exceeds the 3 MB file limit. Please compress it."); continue; }
+        if (next.length >= MAX_FILES) { rejected.push(file.name + ": maximum 5 files. Remove one first."); continue; }
+        if (next.reduce((sum, item) => sum + item.size, 0) + file.size > MAX_TOTAL_BYTES) { rejected.push(file.name + ": combined uploads exceed 3 MB. Please compress files or remove one."); continue; }
+        next.push(file);
+      }
+      setFiles(next);
+      setError(rejected.join(" "));
       event.target.value = "";
-    }} /><small>Up to 5 images or PDFs. Maximum 1 MB per file, 3 MB total.</small></label>
-    {files.length ? <ul>{files.map((file, index) => <li key={index}>{file.name} ({Math.ceil(file.size / 1024)} KB) <button type="button" disabled={state === "sending"} onClick={() => setFiles(current => current.filter((_, i) => i !== index))}>Remove</button></li>)}</ul> : null}
+    }} /><small>Up to 5 images or PDFs. Maximum 3 MB per file and 3 MB total. Choose files again to add more.</small></label>
+    {files.length ? <ul>{files.map((file, index) => <li key={index}>{file.name} ({Math.ceil(file.size / 1024)} KB) <button type="button" disabled={state === "sending"} onClick={() => { setFiles(current => current.filter((_, i) => i !== index)); setError(""); }}>Remove</button></li>)}</ul> : null}
     {error ? <p className="form-error" role="alert">{error}</p> : null}
     <button className="button gold" type="submit" disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Send estimate request"}</button>
     {state === "sent" ? <p className="form-success" role="status">Thank you. Your estimate request was received.</p> : null}
