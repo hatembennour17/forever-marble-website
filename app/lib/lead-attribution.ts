@@ -4,6 +4,7 @@ export type LeadAttribution = Partial<Record<typeof fields[number], string>> & {
 const storageKey = "fm-lead-attribution-v1";
 const maxAge = 30 * 24 * 60 * 60 * 1000;
 let memory: LeadAttribution | undefined;
+let referrerChecked = false;
 const clean = (value: unknown, limit = 200) => typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, limit) : "";
 
 export function sanitizeAttribution(value: unknown, now = Date.now()): LeadAttribution | undefined {
@@ -24,10 +25,29 @@ export function attributionFromUrl(url: string, now = Date.now()) {
   return sanitizeAttribution(values, now);
 }
 
-// Most recent tagged visit wins; untagged navigation retains it for up to 30 days.
+// Referrer is inspected once per document so internal SPA navigation cannot
+// replace a tagged landing with the document's original Google referrer.
+export function attributionFromReferrer(referrer: string, landingUrl: string, now = Date.now()): LeadAttribution | undefined {
+  try {
+    const referral = new URL(referrer);
+    const landing = new URL(landingUrl);
+    if (!/^https?:$/.test(referral.protocol) || referral.origin === landing.origin) return;
+    if (!/^(www\.)?google\.(com|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})$/i.test(referral.hostname)) return;
+    if (!["/", "/search", "/webhp", "/url"].includes(referral.pathname)) return;
+    // Never store the referrer URL, which may contain a person's search query.
+    return sanitizeAttribution({ utm_source: "google", utm_medium: "organic", landingPath: landing.pathname, capturedAt: new Date(now).toISOString() }, now);
+  } catch { return; }
+}
+
+// Most recent tagged or detected search visit wins; internal/direct navigation retains it for 30 days.
 export function getLeadAttribution(): LeadAttribution | undefined {
   if (typeof window === "undefined") return;
-  const current = attributionFromUrl(window.location.href);
+  let referral: LeadAttribution | undefined;
+  if (!referrerChecked && typeof document !== "undefined") {
+    referrerChecked = true;
+    referral = attributionFromReferrer(document.referrer, window.location.href);
+  }
+  const current = attributionFromUrl(window.location.href) || referral;
   if (current) {
     memory = current;
     try { window.localStorage.setItem(storageKey, JSON.stringify(current)); } catch { /* Storage can be disabled. */ }
@@ -48,5 +68,6 @@ export function attributionLabel(value?: LeadAttribution | null, createdAt?: str
   // Reporting fallback requested by the owner; never fabricate campaign or click data.
   if (!value) return createdAt && Date.parse(createdAt) >= Date.parse("2026-12-04T00:00:00-05:00") ? "Google Ads -f" : "Unknown / not recorded";
   if (value.gclid || value.gbraid || value.wbraid || (value.utm_source?.toLowerCase() === "google" && /^(cpc|ppc|paidsearch)$/i.test(value.utm_medium || ""))) return "Google Ads";
+  if (value.utm_source?.toLowerCase() === "google" && value.utm_medium?.toLowerCase() === "organic") return "Google / organic";
   return [value.utm_source, value.utm_medium].filter(Boolean).join(" / ") || "Tagged visit";
 }
