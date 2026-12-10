@@ -17,7 +17,7 @@ test("archive is confirmed and survives reload without stale cached reads", asyn
     const url = new URL(String(input));
     assert.ok(["cached.test", "uncached.test"].includes(url.hostname), "No external network requests");
     const key = decodeURIComponent(url.pathname.split("/site:forever-marble-admin/")[1] || "");
-    if (init?.method?.toLowerCase() === "put") { files.set(key, JSON.parse(String(init.body))); return new Response("", { status: 200 }); }
+    if (init?.method?.toLowerCase() === "put") { files.set(key, key.startsWith("estimate-files/") ? init.body : JSON.parse(String(init.body))); return new Response("", { status: 200 }); }
     reads.push(url.hostname);
     // Simulate a stale edge that would otherwise revert an archive to New.
     if (!key) return Response.json({ blobs: [{ key: "estimates/test-lead.json" }], directories: [] });
@@ -33,6 +33,12 @@ test("archive is confirmed and survives reload without stale cached reads", asyn
     assert.equal(reload.status, 200);
     assert.equal((await reload.json()).estimates[0].status, "Archived");
     assert.ok(reads.every(host => host === "uncached.test"));
+    const upload = await estimates(new Request("https://example.test/.netlify/functions/estimates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "TEST", phone: "2025550147", email: "test@example.com", zipCode: "00123", project: "Kitchen", material: "Quartz", message: "TEST", attachments: [{ name: "plan.pdf", data: Buffer.from("%PDF-1.7 test").toString("base64") }, { name: "other.pdf", data: Buffer.from("%PDF-1.7 other").toString("base64") }] }) }));
+    assert.equal(upload.status, 201);
+    const uploadedId = (await upload.json()).id;
+    assert.equal(files.get("estimates/" + uploadedId + ".json").attachments.length, 2);
+    assert.equal(files.get("estimates/" + uploadedId + ".json").zipCode, "00123");
+    assert.equal([...files.keys()].filter(key => key.startsWith("estimate-files/")).length, 2);
     const denied = await estimates(new Request("https://example.test/.netlify/functions/estimates", { method: "PATCH", body: JSON.stringify({ id: "test-lead", status: "New" }) }));
     assert.equal(denied.status, 401);
   } finally {

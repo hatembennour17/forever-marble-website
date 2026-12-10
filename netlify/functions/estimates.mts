@@ -1,3 +1,5 @@
+import { validEmail, validZip } from "../../app/lib/estimate-validation.js";
+import { validateAttachments } from "./_lib/estimate-attachments.js";
 import type { Handler } from "@netlify/functions";
 import { randomUUID } from "node:crypto";
 import { sendEstimateEmail, type EmailNotification } from "./_lib/estimate-email.js";
@@ -14,9 +16,12 @@ const handler: Handler = async (event) => {
     if (event.httpMethod === "POST") {
       const body = JSON.parse(event.body || "{}");
       if (body.website) return json(200, { ok: true });
+      let uploads;
+      try { uploads = validateAttachments(body.attachments); } catch (error) { return json(400, { error: (error as Error).message }); }
       const attribution = sanitizeAttribution(body.attribution);
-      const estimate = { ...(attribution ? { attribution } : {}), id: randomUUID(), createdAt: new Date().toISOString(), name: cleanText(body.name, 120), phone: cleanText(body.phone, 40), email: cleanText(body.email, 160).toLowerCase(), address: cleanText(body.address, 300), zipCode: cleanText(body.zipCode, 10), project: cleanText(body.project, 80), material: cleanText(body.material, 80), message: cleanText(body.message, 2000), status: "New" as EstimateStatus };
-      if (![estimate.name, estimate.phone, estimate.project, estimate.material, estimate.message].every(value => value.trim()) || !/^[0-9]{5}(-[0-9]{4})?$/.test(estimate.zipCode) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(estimate.email)) return json(400, { error: "Complete all required fields and enter a valid ZIP code and email address." });
+      const estimate = { ...(attribution ? { attribution } : {}), attachments: uploads.map(file => file.attachment), id: randomUUID(), createdAt: new Date().toISOString(), name: cleanText(body.name, 120), phone: cleanText(body.phone, 40), email: cleanText(body.email, 160).toLowerCase(), address: cleanText(body.address, 300), zipCode: cleanText(body.zipCode, 10), project: cleanText(body.project, 80), material: cleanText(body.material, 80), message: cleanText(body.message, 2000), status: "New" as EstimateStatus };
+      if (![estimate.name, estimate.phone, estimate.project, estimate.material, estimate.message].every(value => value.trim()) || !validZip(estimate.zipCode) || !validEmail(estimate.email)) return json(400, { error: "Complete all required fields and enter a valid ZIP code and email address." });
+      for (const file of uploads) await store.set(`estimate-files/${estimate.id}/${file.attachment.id}`, Uint8Array.from(file.data).buffer);
       await store.setJSON(`estimates/${estimate.id}.json`, estimate);
       // Keep the lead even when the provider or notification-state write fails.
       try { await store.setJSON(`estimate-email/${estimate.id}.json`, await sendEstimateEmail(estimate)); }
@@ -61,10 +66,13 @@ const handler: Handler = async (event) => {
 
 // Functions v2 provides the uncached Blobs endpoint required for strong reads.
 export default async (request: Request) => {
+  if (Number(request.headers.get("content-length")) > 4500000) return Response.json({ error: "Attachments exceed the upload limit." }, { status: 413 });
+  const rawBody = ["GET", "HEAD"].includes(request.method) ? null : await request.text();
+  if (rawBody && rawBody.length > 4500000) return Response.json({ error: "Attachments exceed the upload limit." }, { status: 413 });
   const result = await handler({
     httpMethod: request.method,
     headers: Object.fromEntries(request.headers.entries()),
-    body: ["GET", "HEAD"].includes(request.method) ? null : await request.text(),
+    body: rawBody,
   } as never, {} as never, () => {});
   if (!result) return new Response(null, { status: 500 });
   return new Response(result.body, { status: result.statusCode, headers: result.headers as Record<string, string> });
