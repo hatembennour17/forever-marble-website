@@ -38,6 +38,7 @@ function trackEstimateConversion(estimateId: string) {
 export default function EstimateForm() {
   const router = useRouter();
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [emailError, setEmailError] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -55,7 +56,9 @@ export default function EstimateForm() {
     const zipField = element.elements.namedItem("zipCode") as HTMLInputElement;
     emailField.value = emailField.value.trim();
     zipField.value = zipField.value.trim();
-    emailField.setCustomValidity(validEmail(emailField.value) ? "" : "Enter a valid email address, for example name@example.com.");
+    const emailMessage = validEmail(emailField.value) ? "" : "Enter a valid email address, for example name@example.com.";
+    emailField.setCustomValidity(emailMessage);
+    setEmailError(emailMessage);
     zipField.setCustomValidity(validZip(zipField.value) ? "" : "Enter a 5-digit ZIP code or ZIP+4, for example 19103 or 19103-1234.");
     if (!element.reportValidity()) return;
     setError("");
@@ -78,7 +81,7 @@ export default function EstimateForm() {
     <p>All fields except street address and attachments are required.</p>
     <div className="estimate-honeypot" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
     <div className="form-row"><label>First and last name<input name="name" required autoComplete="name" /></label><label>Phone<input name="phone" required type="tel" inputMode="numeric" pattern="1?[2-9][0-9]{2}[2-9][0-9]{6}" maxLength={11} autoComplete="tel" title="Enter a 10-digit US phone number, or 11 digits starting with 1. Numbers only." onInput={event => { event.currentTarget.value = event.currentTarget.value.replace(/[^0-9]/g, ""); }} /></label></div>
-    <label>Email address<input name="email" required type="email" maxLength={160} autoComplete="email" onBlur={event => { const field = event.currentTarget; field.value = field.value.trim(); field.setCustomValidity(validEmail(field.value) ? "" : "Enter a valid email address, for example name@example.com."); }} /></label>
+    <label>Email address<input name="email" required type="email" maxLength={160} autoComplete="email" aria-invalid={!!emailError} aria-describedby={emailError ? "estimate-email-error" : undefined} onInvalid={event => { const field = event.currentTarget; const message = "Enter a valid email address, for example name@example.com."; field.setCustomValidity(message); setEmailError(message); }} onChange={event => { event.currentTarget.setCustomValidity(""); if (emailError) setEmailError(validEmail(event.currentTarget.value.trim()) ? "" : "Enter a valid email address, for example name@example.com."); }} onBlur={event => { const field = event.currentTarget; field.value = field.value.trim(); const message = validEmail(field.value) ? "" : "Enter a valid email address, for example name@example.com."; field.setCustomValidity(message); setEmailError(message); }} />{emailError ? <span id="estimate-email-error" className="field-validation-error" role="alert">{emailError}</span> : null}</label>
     <label>Street address (optional)<input name="address" autoComplete="street-address" maxLength={300} placeholder="Street address, city and state" /></label>
     <label>ZIP code<input name="zipCode" required autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxLength={10} placeholder="19103" title="Enter a 5-digit ZIP code or ZIP+4 (for example, 19103 or 19103-1234)." /></label>
     <div className="form-row"><label>Project type<select name="project" required defaultValue=""><option value="" disabled>Select project type</option><option>Kitchen</option><option>Bathroom</option><option>Fireplace</option><option>Bar</option><option>Other</option></select></label><label>Material of interest<select name="material" required defaultValue=""><option value="" disabled>Select material</option><option>Not sure yet</option><option>Granite</option><option>Marble</option><option>Quartz</option><option>Quartzite</option><option>Other</option></select></label></div>

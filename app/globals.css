@@ -77,3 +77,5 @@ body:has(.admin-section) .site-header{background:#171a1f}
 .estimate-notes{line-height:1.65;white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 .estimate-notes.expanded{display:block;-webkit-line-clamp:unset;overflow:visible}
 .estimate-table td .estimate-notes-toggle{display:inline-block;background:transparent;padding:6px 0;color:#76551f;text-transform:none;letter-spacing:0;text-decoration:underline;font-size:13px}
+
+.estimate-form .field-validation-error{color:#a52b1c;font-size:13px;font-weight:500;text-transform:none;letter-spacing:0}.estimate-form input[aria-invalid="true"]{border-color:#b6402b}
