@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState, useRef, useId } from "react";
 import AdminPhotos from "./AdminPhotos";
 import type { EmailNotification } from "../../netlify/functions/_lib/estimate-email";
 import { attributionLabel, type LeadAttribution } from "../lib/lead-attribution";
@@ -24,6 +24,26 @@ async function request(path: string, options?: RequestInit) {
 
 function formatDate(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? "Unknown date" : new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(date); }
 function csvEscape(value: string) { return `"${value.replace(/"/g, '""')}"`; }
+
+function EstimateNotes({ message }: { message: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const element = content.current;
+    if (!element) return;
+    const measure = () => {
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+      setOverflows(element.scrollHeight > lineHeight * 5 + 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [message]);
+  return <><div id={id} ref={content} className={expanded ? "estimate-notes expanded" : "estimate-notes"}>{message || "No message provided."}</div>{overflows ? <button className="estimate-notes-toggle" type="button" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(value => !value)}>{expanded ? "See less" : "See more"}</button> : null}</>;
+}
 
 export default function AdminEstimates() {
   const [session, setSession] = useState<SessionUser | null>(null);
@@ -129,7 +149,7 @@ export default function AdminEstimates() {
     {tab === "users" && notice ? <p className="photo-success" role="status">{notice}</p> : null}
     {tab === "estimates" ? <>
       <div className="admin-controls"><label>Search<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, phone, material..." /></label><label>Status<select value={status} onChange={(e) => setStatus(e.target.value as "All" | EstimateStatus)}><option>All</option>{statuses.map((item) => <option key={item}>{item}</option>)}</select></label><button className="button outline" type="button" onClick={() => loadEstimates()}>Refresh</button><button className="button gold" type="button" onClick={exportCsv} disabled={!filtered.length}>Export CSV</button></div>
-      {filtered.length ? <div className="estimate-table-wrap" role="region" aria-label="Estimate requests; scroll horizontally to view all columns" tabIndex={0}><table className="estimate-table"><thead><tr><th>Customer</th><th>Project</th><th>Source</th><th>Submitted</th><th>Status</th><th>Notes</th><th>Email alert</th><th>Actions</th></tr></thead><tbody>{filtered.map((estimate) => <tr key={estimate.id}><td><b>{estimate.name}</b><a href={`tel:${estimate.phone}`}>{estimate.phone}</a><a href={`mailto:${estimate.email}`}>{estimate.email}</a><span>{estimate.address || "Address not provided"}</span><span>ZIP: {estimate.zipCode || "Not provided"}</span></td><td><b>{estimate.project}</b><span>{estimate.material}</span></td><td><b>{attributionLabel(estimate.attribution, estimate.createdAt)}</b>{estimate.attribution ? <><span>Campaign: {estimate.attribution.utm_campaign || "Not provided"}</span><span>Keyword: {estimate.attribution.utm_term || "Not provided"}</span><details><summary>Tracking details</summary><p>URL-tagged source; not independently verified by the ad platform.</p><p>Ad group: {estimate.attribution.adgroupid || "Not provided"}</p><p>Landing page: {estimate.attribution.landingPath}</p><p>Tagged visit: {formatDate(estimate.attribution.capturedAt)}</p><p>Click ID: {estimate.attribution.gclid || estimate.attribution.gbraid || estimate.attribution.wbraid || "Not provided"}</p></details></> : null}</td><td>{formatDate(estimate.createdAt)}</td><td><select aria-label={`Status for ${estimate.name}`} disabled={savingStatus !== null} value={estimate.status} onChange={(e) => void updateStatus(estimate.id, e.target.value as EstimateStatus)}>{statuses.map((item) => <option key={item}>{item}</option>)}</select><span role="status">{savingStatus === estimate.id ? "Saving…" : statusNotice?.id === estimate.id ? statusNotice.text : "Changes save automatically"}</span></td><td>{estimate.message || "No message provided."}</td><td>{estimate.emailNotification ? <><span>{emailLabels[estimate.emailNotification.status]}</span>{["failed", "not-configured"].includes(estimate.emailNotification.status) ? <button type="button" disabled={retryingEmail !== null} onClick={() => void retryEmail(estimate.id)}>{retryingEmail === estimate.id ? "Retrying…" : "Retry email"}</button> : null}</> : "No email record"}</td><td><button onClick={() => removeEstimate(estimate.id)}>Delete</button></td></tr>)}</tbody></table></div> : <div className="admin-empty"><h2>No estimates found</h2><p>New website submissions will appear here automatically.</p></div>}
+      {filtered.length ? <div className="estimate-table-wrap" role="region" aria-label="Estimate requests; scroll horizontally to view all columns" tabIndex={0}><table className="estimate-table"><thead><tr><th>Customer</th><th>Project</th><th>Source</th><th>Submitted</th><th>Status</th><th>Notes</th><th>Email alert</th><th>Actions</th></tr></thead><tbody>{filtered.map((estimate) => <tr key={estimate.id}><td><b>{estimate.name}</b><a href={`tel:${estimate.phone}`}>{estimate.phone}</a><a href={`mailto:${estimate.email}`}>{estimate.email}</a><span>{estimate.address || "Address not provided"}</span><span>ZIP: {estimate.zipCode || "Not provided"}</span></td><td><b>{estimate.project}</b><span>{estimate.material}</span></td><td><b>{attributionLabel(estimate.attribution, estimate.createdAt)}</b>{estimate.attribution ? <><span>Campaign: {estimate.attribution.utm_campaign || "Not provided"}</span><span>Keyword: {estimate.attribution.utm_term || "Not provided"}</span><details><summary>Tracking details</summary><p>URL-tagged source; not independently verified by the ad platform.</p><p>Ad group: {estimate.attribution.adgroupid || "Not provided"}</p><p>Landing page: {estimate.attribution.landingPath}</p><p>Tagged visit: {formatDate(estimate.attribution.capturedAt)}</p><p>Click ID: {estimate.attribution.gclid || estimate.attribution.gbraid || estimate.attribution.wbraid || "Not provided"}</p></details></> : null}</td><td>{formatDate(estimate.createdAt)}</td><td><select aria-label={`Status for ${estimate.name}`} disabled={savingStatus !== null} value={estimate.status} onChange={(e) => void updateStatus(estimate.id, e.target.value as EstimateStatus)}>{statuses.map((item) => <option key={item}>{item}</option>)}</select><span role="status">{savingStatus === estimate.id ? "Saving…" : statusNotice?.id === estimate.id ? statusNotice.text : "Changes save automatically"}</span></td><td><EstimateNotes message={estimate.message} /></td><td>{estimate.emailNotification ? <><span>{emailLabels[estimate.emailNotification.status]}</span>{["failed", "not-configured"].includes(estimate.emailNotification.status) ? <button type="button" disabled={retryingEmail !== null} onClick={() => void retryEmail(estimate.id)}>{retryingEmail === estimate.id ? "Retrying…" : "Retry email"}</button> : null}</> : "No email record"}</td><td><button onClick={() => removeEstimate(estimate.id)}>Delete</button></td></tr>)}</tbody></table></div> : <div className="admin-empty"><h2>No estimates found</h2><p>New website submissions will appear here automatically.</p></div>}
     </> : tab === "photos" ? <AdminPhotos /> : tab === "specials" ? <AdminSpecials /> : <>
       <form className="admin-user-form" onSubmit={addUser}><label>Email<input name="email" type="email" required /></label><label>Temporary password<input name="password" type="password" minLength={8} required /></label><label>Role<select name="role"><option value="staff">Staff</option><option value="admin">Administrator</option></select></label><button className="button gold" disabled={busy}>Add user</button></form>
       <div className="admin-user-list">{users.map((user) => <article key={user.id}><div><b>{user.email}</b><span>{user.role} · {user.active ? "Active" : "Disabled"}</span></div><div><button onClick={() => resetPassword(user)}>Reset password</button><button onClick={() => toggleUser(user)}>{user.active ? "Disable" : "Enable"}</button></div></article>)}</div>
