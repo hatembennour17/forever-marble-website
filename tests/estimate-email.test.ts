@@ -28,3 +28,13 @@ test("rejections and ambiguous outcomes are never presented as delivered", async
   assert.equal((await sendEstimateEmail(lead, { env, fetcher: async () => { throw Error("network"); } })).status, "unknown");
   assert.equal((await sendEstimateEmail(lead, { env, fetcher: async () => new Response('{}') })).status, "unknown");
 });
+
+
+test("uploaded documents are included as real email attachments", async () => {
+  const attachments = [{ filename: "plan.pdf", content: Buffer.from("%PDF-1.7 test").toString("base64") }];
+  const result = await sendEstimateEmail(lead, { env, attachments, fetcher: async (_url, init) => {
+    assert.deepEqual(JSON.parse(String(init?.body)).attachments, attachments);
+    return Response.json({ id: "attachment-test" });
+  } });
+  assert.equal(result.status, "accepted");
+});

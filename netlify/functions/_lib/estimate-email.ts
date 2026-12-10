@@ -8,7 +8,7 @@ export type EmailNotification = {
 import type { EstimateAttachment } from "../../../app/lib/estimate-validation.js";
 type Lead = { attachments?: EstimateAttachment[]; id: string; createdAt: string; name: string; phone: string; email: string; address?: string; zipCode?: string; project: string; material: string; message: string; attribution?: LeadAttribution };
 
-export async function sendEstimateEmail(lead: Lead, options: { env?: Record<string, string | undefined>; fetcher?: typeof fetch } = {}): Promise<EmailNotification> {
+export async function sendEstimateEmail(lead: Lead, options: { env?: Record<string, string | undefined>; fetcher?: typeof fetch; attachments?: { filename: string; content: string }[] } = {}): Promise<EmailNotification> {
   const env = options.env ?? process.env;
   const fetcher = options.fetcher ?? fetch;
   const result = (status: EmailNotification["status"], providerId?: string): EmailNotification => ({ status, checkedAt: new Date().toISOString(), ...(providerId ? { providerId } : {}) });
@@ -19,7 +19,7 @@ export async function sendEstimateEmail(lead: Lead, options: { env?: Record<stri
     const response = await fetcher("https://api.resend.com/emails", {
       method: "POST", signal: AbortSignal.timeout(6000),
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `estimate-${lead.id}` },
-      body: JSON.stringify({ from: env.ESTIMATE_EMAIL_FROM, to: recipients, subject: "New Forever Marble estimate request", text, ...(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email) ? { reply_to: lead.email } : {}) }),
+      body: JSON.stringify({ from: env.ESTIMATE_EMAIL_FROM, to: recipients, subject: "New Forever Marble estimate request", text, ...(options.attachments?.length ? { attachments: options.attachments } : {}), ...(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email) ? { reply_to: lead.email } : {}) }),
     });
     if (!response.ok) return result(response.status >= 500 ? "unknown" : "failed");
     const body = await response.json().catch(() => ({}));

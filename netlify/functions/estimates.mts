@@ -24,7 +24,7 @@ const handler: Handler = async (event) => {
       for (const file of uploads) await store.set(`estimate-files/${estimate.id}/${file.attachment.id}`, Uint8Array.from(file.data).buffer);
       await store.setJSON(`estimates/${estimate.id}.json`, estimate);
       // Keep the lead even when the provider or notification-state write fails.
-      try { await store.setJSON(`estimate-email/${estimate.id}.json`, await sendEstimateEmail(estimate)); }
+      try { await store.setJSON(`estimate-email/${estimate.id}.json`, await sendEstimateEmail(estimate, { attachments: uploads.map(file => ({ filename: file.attachment.name, content: file.data.toString("base64") })) })); }
       catch { console.error("Estimate email state could not be saved", { id: estimate.id }); }
       return json(201, { ok: true, id: estimate.id });
     }

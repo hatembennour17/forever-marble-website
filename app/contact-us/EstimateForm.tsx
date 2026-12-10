@@ -64,8 +64,14 @@ export default function EstimateForm() {
     setError("");
     setState("sending");
     const form = new FormData(element);
-    const estimate = { ...Object.fromEntries(form.entries()), attribution: getLeadAttribution() };
     try {
+      const attachments = await Promise.all(files.map(file => new Promise<{ name: string; data: string }>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve({ name: file.name, data: String(reader.result).split(",")[1] });
+        reader.onerror = () => reject(new Error(`Unable to read ${file.name}. Please select it again.`));
+        reader.readAsDataURL(file);
+      })));
+      const estimate = { ...Object.fromEntries(form.entries()), attachments, attribution: getLeadAttribution() };
       const response = await fetch("/.netlify/functions/estimates", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(estimate) });
       if (response.status !== 201) { const result = await response.json().catch(() => ({})); throw new Error(result.error || "Could not send your request. Please try again."); }
       const saved = await response.json();
