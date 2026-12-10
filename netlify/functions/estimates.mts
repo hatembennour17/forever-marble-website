@@ -2,15 +2,15 @@ import type { Handler } from "@netlify/functions";
 import { randomUUID } from "node:crypto";
 import { sendEstimateEmail, type EmailNotification } from "./_lib/estimate-email.js";
 import { sanitizeAttribution } from "../../app/lib/lead-attribution.js";
-import { cleanText, dataStore, initBlobs, json, requireSession } from "./_lib/admin.js";
+import { cleanText, dataStore, json, requireSession } from "./_lib/admin.js";
 
 type EstimateStatus = "New" | "Contacted" | "Scheduled" | "Won" | "Archived";
 const allowedStatuses = new Set<EstimateStatus>(["New", "Contacted", "Scheduled", "Won", "Archived"]);
 
-export const handler: Handler = async (event) => {
+const handler: Handler = async (event) => {
   try {
-    initBlobs(event);
-    const store = dataStore();
+    // Status edits must be visible immediately after a page reload.
+    const store = dataStore("strong");
     if (event.httpMethod === "POST") {
       const body = JSON.parse(event.body || "{}");
       if (body.website) return json(200, { ok: true });
@@ -51,8 +51,21 @@ export const handler: Handler = async (event) => {
       const status = cleanText(body.status, 30) as EstimateStatus;
       if (!allowedStatuses.has(status)) return json(400, { error: "Invalid status" });
       await store.setJSON(`estimates/${id}.json`, { ...estimate, status });
-      return json(200, { ok: true });
+      const saved = await store.get(`estimates/${id}.json`, { type: "json" }) as { status?: string } | null;
+      if (saved?.status !== status) return json(503, { error: "Status could not be confirmed. Please refresh and try again." });
+      return json(200, { ok: true, status: saved.status });
     }
     return json(405, { error: "Method not allowed" });
   } catch (error) { console.error(error); return json(500, { error: "Unable to process estimates" }); }
+};
+
+// Functions v2 provides the uncached Blobs endpoint required for strong reads.
+export default async (request: Request) => {
+  const result = await handler({
+    httpMethod: request.method,
+    headers: Object.fromEntries(request.headers.entries()),
+    body: ["GET", "HEAD"].includes(request.method) ? null : await request.text(),
+  } as never, {} as never, () => {});
+  if (!result) return new Response(null, { status: 500 });
+  return new Response(result.body, { status: result.statusCode, headers: result.headers as Record<string, string> });
 };
