@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { validateAttachments } from "../netlify/functions/_lib/estimate-attachments";
-import { validEmail, validZip } from "../app/lib/estimate-validation";
+import { validEmail, validPhone, validZip } from "../app/lib/estimate-validation";
 import download from "../netlify/functions/estimate-file.mjs";
 test("email and ZIP validation reject malformed values and preserve ZIP leading zeros", () => {
   for (const value of ["name@example.com", "name+project@example.co.uk"]) assert.equal(validEmail(value), true);
@@ -27,3 +27,8 @@ test("estimate file downloads require an authenticated admin session", async () 
   assert.equal(response.status, 401);
   assert.equal(response.headers.get("cache-control"), "no-store");
 });
+
+ test("phone accepts only US digits, never letters or punctuation", () => {
+ for (const value of ["2152038666", "12152038666"]) assert.equal(validPhone(value), true);
+ for (const value of ["wwww", "215-203-8666", "+12152038666", "123", "1111111111", "2152038666x", "215203866666"]) assert.equal(validPhone(value), false);
+ });
